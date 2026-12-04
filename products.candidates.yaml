@@ -126,7 +126,7 @@ products:
       ssm_parameter: /aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-arm64
 
   - key: vllm-inference-ubuntu-2404-x86_64
-    title: "CoreNova vLLM Private Inference Server AMI (Ubuntu 24.04, CUDA, OpenAI API)"
+    title: "CoreNova vLLM Private Inference AMI (Ubuntu 24.04, CUDA, OpenAI API)"
     entity_id: pending-create
     visibility: Limited
     profile: vllm-inference
@@ -192,7 +192,7 @@ products:
       ssm_parameter: /aws/service/canonical/ubuntu/server/24.04/stable/current/amd64/hvm/ebs-gp3/ami-id
 
   - key: whisper-stt-ubuntu-2404-x86_64
-    title: "CoreNova Whisper Speech-to-Text API Server AMI (GPU & CPU, faster-whisper)"
+    title: "CoreNova Whisper Speech-to-Text API AMI (GPU & CPU, faster-whisper)"
     entity_id: pending-create
     visibility: Limited
     profile: whisper-stt

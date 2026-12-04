@@ -236,11 +236,33 @@ def additional_resources(product: dict[str, Any]) -> list[dict[str, str]]:
 
 
 def support_description(product: dict[str, Any]) -> str:
+    profile = product.get("profile")
+    if profile == "vllm-inference":
+        scope = (
+            "CoreNova supports AMI launch, AWS Systems Manager Session Manager access, "
+            "NVIDIA/CUDA runtime initialization, vLLM OpenAI API service startup, "
+            "and documented baseline behavior. Include AWS Region, AMI ID, EC2 Instance ID, "
+            "instance type, /health output, and steps to reproduce."
+        )
+    elif profile == "whisper-stt":
+        scope = (
+            "CoreNova supports AMI launch, AWS Systems Manager Session Manager access, "
+            "faster-whisper OpenAI API service startup, S3 batch worker configuration, "
+            "and documented baseline behavior. Include AWS Region, AMI ID, EC2 Instance ID, "
+            "instance type, /health output, and steps to reproduce."
+        )
+    else:
+        scope = (
+            "CoreNova supports AMI launch, AWS Systems Manager Session Manager access, "
+            "EKS administration tool diagnostics, Marketplace AMI metadata, and documented "
+            "baseline behavior. Include AWS Region, AMI ID, EC2 Instance ID, instance type, "
+            "EKS cluster version, tool output, and steps to reproduce."
+        )
     return f"""Email: {product["_aws"].get("support_email", "support@corenovacloud.com")}
 
-Web: {product["_aws"].get("support_url", "https://www.corenovacloud.com/")}
+Web: {product["_aws"].get("support_url", "https://www.corenovacloud.com/en/support/")}
 
-CoreNova supports AMI launch, AWS Systems Manager Session Manager access, EKS administration tool diagnostics, Marketplace AMI metadata, and documented baseline behavior. Include AWS Region, AMI ID, EC2 Instance ID, instance type, EKS cluster version, tool output, and steps to reproduce.
+{scope}
 
 Refund: {product["_aws"].get("refund_policy", "Eligible requests for a refund of AWS Marketplace software fees may be submitted within 30 days. Live Marketplace offer terms govern. AWS infrastructure charges are excluded and are not refundable by the seller.")}"""
 
