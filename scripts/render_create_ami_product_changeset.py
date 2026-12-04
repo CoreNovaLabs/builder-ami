@@ -417,7 +417,7 @@ def render_change_set(
                                     "Type": "FreeTrialPricingTerm",
                                     "Duration": f"P{int(product['free_trial_days'])}D",
                                     "Grants": [
-                                        {"DimensionKey": instance_type}
+                                        {"DimensionKey": instance_type, "MaxQuantity": 1}
                                         for instance_type in product_instance_types(product)
                                     ],
                                 }
