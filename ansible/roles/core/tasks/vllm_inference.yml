@@ -1,0 +1,169 @@
+# CoreNova vLLM Private Inference Server AMI (Ubuntu 24.04 LTS)
+# Apache-2.0 stack: vLLM OpenAI-compatible server + Caddy TLS + Idle Auto-Stop + SSM-first.
+
+- name: Install NVIDIA driver and CUDA 12.6 toolkit on Ubuntu 24.04
+  ansible.builtin.script: gpu-ubuntu/install-gpu.sh
+  environment:
+    CUDA_TOOLKIT_VERSION: "12-6"
+    DRIVER_PACKAGE: cuda-drivers-580
+    CUDA_KEYRING_URL: "https://developer.download.nvidia.com/compute/cuda/repos/ubuntu2404/x86_64/cuda-keyring_1.1-1_all.deb"
+  register: gpu_install
+  failed_when: gpu_install.rc != 0
+
+- name: Verify CUDA toolchain (headless)
+  ansible.builtin.script: gpu-ubuntu/verify-gpu.sh
+  environment:
+    VERIFY_GPU: "false"
+
+- name: Install Docker Engine and NVIDIA container toolkit
+  ansible.builtin.script: ai-inference/install-container-toolkit.sh
+
+- name: Install Caddy, jq, curl, and Python3 utilities
+  ansible.builtin.apt:
+    name:
+      - caddy
+      - curl
+      - jq
+      - openssl
+      - python3
+    state: present
+    update_cache: true
+
+- name: Create CoreNova vLLM directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0755"
+  loop:
+    - /opt/corenova/common
+    - /opt/corenova/vllm
+    - /etc/corenova
+    - /var/lib/vllm/models
+
+- name: Install shared idle auto-stop script
+  ansible.builtin.copy:
+    src: common/idle-stop.sh
+    dest: /opt/corenova/common/idle-stop.sh
+    mode: "0755"
+
+- name: Install vLLM bootstrap, runner, health server, and CLI
+  ansible.builtin.copy:
+    src: "{{ item.src }}"
+    dest: "{{ item.dest }}"
+    mode: "0755"
+  loop:
+    - src: vllm-inference/bootstrap.sh
+      dest: /opt/corenova/vllm/bootstrap.sh
+    - src: vllm-inference/run-vllm.sh
+      dest: /opt/corenova/vllm/run-vllm.sh
+    - src: vllm-inference/health.py
+      dest: /opt/corenova/vllm/health.py
+    - src: vllm-inference/corenova-vllm-ctl
+      dest: /usr/local/bin/corenova-vllm-ctl
+
+- name: Configure Caddy reverse proxy for vLLM
+  ansible.builtin.copy:
+    dest: /etc/caddy/Caddyfile
+    mode: "0644"
+    content: |
+      :80 {
+        handle /health {
+          reverse_proxy 127.0.0.1:8081
+        }
+        handle {
+          reverse_proxy 127.0.0.1:8000
+        }
+      }
+
+- name: Install systemd units for vLLM, health, and idle auto-stop
+  ansible.builtin.copy:
+    dest: "/etc/systemd/system/{{ item.name }}"
+    mode: "0644"
+    content: "{{ item.content }}"
+  loop:
+    - name: corenova-vllm-bootstrap.service
+      content: |
+        [Unit]
+        Description=CoreNova vLLM First-Boot Bootstrap
+        After=network-online.target docker.service
+        Wants=network-online.target
+
+        [Service]
+        Type=oneshot
+        ExecStart=/opt/corenova/vllm/bootstrap.sh
+        RemainAfterExit=yes
+
+        [Install]
+        WantedBy=multi-user.target
+    - name: corenova-vllm.service
+      content: |
+        [Unit]
+        Description=CoreNova vLLM OpenAI-Compatible Inference Server
+        After=docker.service corenova-vllm-bootstrap.service
+        Requires=docker.service corenova-vllm-bootstrap.service
+
+        [Service]
+        Type=simple
+        ExecStartPre=-/usr/bin/docker rm -f corenova-vllm
+        ExecStart=/opt/corenova/vllm/run-vllm.sh
+        ExecStop=-/usr/bin/docker stop corenova-vllm
+        Restart=on-failure
+        RestartSec=10
+
+        [Install]
+        WantedBy=multi-user.target
+    - name: corenova-vllm-health.service
+      content: |
+        [Unit]
+        Description=CoreNova vLLM Health Endpoint
+        After=network.target
+
+        [Service]
+        Type=simple
+        ExecStart=/usr/bin/python3 /opt/corenova/vllm/health.py
+        Restart=always
+        RestartSec=3
+
+        [Install]
+        WantedBy=multi-user.target
+    - name: corenova-idle-stop.service
+      content: |
+        [Unit]
+        Description=CoreNova Idle GPU Auto-Stop Check
+
+        [Service]
+        Type=oneshot
+        ExecStart=/opt/corenova/common/idle-stop.sh
+    - name: corenova-idle-stop.timer
+      content: |
+        [Unit]
+        Description=Run CoreNova Idle GPU Auto-Stop Check every 5 minutes
+
+        [Timer]
+        OnBootSec=10min
+        OnUnitActiveSec=5min
+
+        [Install]
+        WantedBy=timers.target
+
+- name: Enable vLLM and supporting systemd units (start on buyer boot)
+  ansible.builtin.systemd:
+    name: "{{ item }}"
+    enabled: true
+    daemon_reload: true
+  loop:
+    - caddy.service
+    - corenova-vllm-bootstrap.service
+    - corenova-vllm.service
+    - corenova-vllm-health.service
+    - corenova-idle-stop.timer
+
+- name: Allow HTTP/HTTPS through UFW for optional private VPC access
+  ansible.builtin.command: "{{ item }}"
+  loop:
+    - ufw allow 80/tcp
+    - ufw allow 443/tcp
+  changed_when: true
+
+- name: Marketplace pre-snapshot scrub
+  ansible.builtin.script: ai-inference/cleanup-scrub.sh

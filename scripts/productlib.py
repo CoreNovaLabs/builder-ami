@@ -138,6 +138,10 @@ def usage_instructions(product: dict[str, Any], ami_id: str) -> str:
         return gpu_ubuntu_usage(product, ami_id)
     if product.get("profile") == "ai-inference":
         return ai_inference_usage(product, ami_id)
+    if product.get("profile") == "vllm-inference":
+        return vllm_inference_usage(product, ami_id)
+    if product.get("profile") == "whisper-stt":
+        return whisper_stt_usage(product, ami_id)
 
     checks = [
         "systemctl is-active rsyslog",
@@ -197,6 +201,63 @@ Email: support@corenovacloud.com
 Web: https://www.corenovacloud.com/
 
 Include AWS Region, AMI ID, EC2 Instance ID, instance type, and steps to reproduce."""
+
+
+def vllm_inference_usage(product: dict[str, Any], ami_id: str) -> str:
+    return f"""**Overview**
+
+{product["title"]} is a hardened Ubuntu 24.04 LTS GPU inference AMI built by CoreNova Intelligence Limited. It launches a private, OpenAI-compatible vLLM endpoint inside your AWS VPC with auto-generated Bearer API key authentication, optional persistent EBS model cache, and configurable idle GPU auto-stop.
+
+Recommended instance type: {product["recommended_instance_type"]}.
+AMI: {ami_id} (us-east-1).
+
+**Launch checklist**
+
+1. Subscribe in AWS Marketplace (7-day free trial included), then launch on g6.xlarge, g6e.xlarge, g5.xlarge, g4dn.xlarge, or multi-GPU instances.
+2. Note: New AWS accounts have a default GPU (G/P) vCPU quota of 0; request a quota increase in Service Quotas if launch fails with VcpuLimitExceeded.
+3. Optional: attach a secondary EBS volume for persistent model cache (auto-mounted at /var/lib/vllm/models on first boot).
+4. Connect via AWS Systems Manager Session Manager (recommended) or SSH key-only fallback.
+
+**Quick start**
+
+sudo corenova-vllm-ctl status
+sudo corenova-vllm-ctl show-key
+sudo corenova-vllm-ctl set-model Qwen/Qwen2.5-7B-Instruct
+sudo corenova-vllm-ctl set-idle-stop 30
+
+**Support**
+
+Email: support@corenovacloud.com
+Web: https://www.corenovacloud.com/"""
+
+
+def whisper_stt_usage(product: dict[str, Any], ami_id: str) -> str:
+    return f"""**Overview**
+
+{product["title"]} is a private, OpenAI-compatible Speech-to-Text API AMI powered by faster-whisper on Ubuntu 24.04 LTS. All audio stays inside your AWS VPC with zero external egress. Automatically accelerates with NVIDIA CUDA (float16) on GPU instances and falls back to int8 on CPU instances.
+
+Recommended instance type: {product["recommended_instance_type"]}.
+AMI: {ami_id} (us-east-1).
+
+**Launch checklist**
+
+1. Subscribe in AWS Marketplace (7-day free trial included), then launch on g6.xlarge, g6e.xlarge, g5.xlarge, g4dn.xlarge, or CPU instances (t3.xlarge / m6i.xlarge).
+2. Connect via AWS Systems Manager Session Manager (recommended) or SSH key-only fallback.
+3. Retrieve the auto-generated Bearer API key and verify /health.
+
+**Quick start**
+
+sudo corenova-whisper-ctl status
+sudo corenova-whisper-ctl show-key
+sudo corenova-whisper-ctl set-model large-v3-turbo
+sudo corenova-whisper-ctl set-idle-stop 30
+
+Optional S3 batch mode: set S3_INPUT_BUCKET and S3_OUTPUT_BUCKET in /etc/corenova/whisper.env and attach an IAM role with S3 read/write permissions.
+
+**Support**
+
+Email: support@corenovacloud.com
+Web: https://www.corenovacloud.com/"""
 
 
 def release_notes(
@@ -259,6 +320,44 @@ Filesystem: {product["filesystem"]}{source_line}
 AMI: {ami_id} (us-east-1)
 
 Compliance note: This image provides a hardened baseline. Buyers should run their own compliance validation for their regulatory requirements."""
+
+    if product.get("profile") == "vllm-inference":
+        source_line = f"\nSource AMI: {source_ami_id} (us-east-1)" if source_ami_id else ""
+        return f"""{product["title"]}
+
+Version: {effective_version}
+
+Stack:
+- Ubuntu 24.04 LTS hardened baseline (SSH key-only, root login disabled, UFW, auditd, unattended-upgrades).
+- NVIDIA driver (LTS branch 580) + CUDA 12.6 toolkit + Docker Engine + NVIDIA Container Toolkit.
+- vLLM OpenAI-compatible inference server (Apache-2.0) managed via systemd (corenova-vllm.service).
+- Auto-generated Bearer API key on first boot (/etc/corenova/vllm-api-key), Caddy reverse proxy, and /health GPU status endpoint.
+- Optional secondary EBS volume auto-mount at /var/lib/vllm/models and configurable idle GPU auto-stop (corenova-vllm-ctl set-idle-stop).
+- No model weights, secrets, or keys are baked into the AMI.
+
+Architecture: {product["architecture"]}
+Storage layout: {product["layout"]}
+Filesystem: {product["filesystem"]}{source_line}
+AMI: {ami_id} (us-east-1)"""
+
+    if product.get("profile") == "whisper-stt":
+        source_line = f"\nSource AMI: {source_ami_id} (us-east-1)" if source_ami_id else ""
+        return f"""{product["title"]}
+
+Version: {effective_version}
+
+Stack:
+- Ubuntu 24.04 LTS hardened baseline (SSH key-only, root login disabled, UFW, auditd, unattended-upgrades).
+- NVIDIA driver (LTS branch 580) + CUDA 12.6 toolkit + faster-whisper (MIT) + FastAPI OpenAI-compatible audio server.
+- Auto-detects NVIDIA GPU (float16) with seamless CPU fallback (int8) on CPU instances.
+- OpenAI-compatible /v1/audio/transcriptions and /v1/audio/translations (json, text, srt, vtt, verbose_json) + /health endpoint.
+- Optional in-VPC S3 batch transcription worker (corenova-whisper-s3.timer) and configurable idle GPU auto-stop.
+- No model weights, secrets, or keys are baked into the AMI.
+
+Architecture: {product["architecture"]}
+Storage layout: {product["layout"]}
+Filesystem: {product["filesystem"]}{source_line}
+AMI: {ami_id} (us-east-1)"""
 
     if product.get("profile") == "ai-inference":
         source_line = f"\nSource AMI: {source_ami_id} (us-east-1)" if source_ami_id else ""
@@ -445,6 +544,63 @@ Web: https://www.corenovacloud.com/
 Include AWS Region, AMI ID, EC2 Instance ID, instance type, and steps to reproduce."""
 
 
+def vllm_inference_usage(product: dict[str, Any], ami_id: str) -> str:
+    return f"""**Overview**
+
+{product["title"]} is a hardened Ubuntu 24.04 LTS GPU inference AMI built by CoreNova Intelligence Limited. It launches a private, OpenAI-compatible vLLM endpoint inside your AWS VPC with auto-generated Bearer API key authentication, optional persistent EBS model cache, and configurable idle GPU auto-stop.
+
+Recommended instance type: {product["recommended_instance_type"]}.
+AMI: {ami_id} (us-east-1).
+
+**Launch checklist**
+
+1. Subscribe in AWS Marketplace (7-day free trial included), then launch on g6.xlarge, g6e.xlarge, g5.xlarge, g4dn.xlarge, or multi-GPU instances.
+2. Note: New AWS accounts have a default GPU (G/P) vCPU quota of 0; request a quota increase in Service Quotas if launch fails with VcpuLimitExceeded.
+3. Optional: attach a secondary EBS volume for persistent model cache (auto-mounted at /var/lib/vllm/models on first boot).
+4. Connect via AWS Systems Manager Session Manager (recommended) or SSH key-only fallback.
+
+**Quick start**
+
+sudo corenova-vllm-ctl status
+sudo corenova-vllm-ctl show-key
+sudo corenova-vllm-ctl set-model Qwen/Qwen2.5-7B-Instruct
+sudo corenova-vllm-ctl set-idle-stop 30
+
+**Support**
+
+Email: support@corenovacloud.com
+Web: https://www.corenovacloud.com/"""
+
+
+def whisper_stt_usage(product: dict[str, Any], ami_id: str) -> str:
+    return f"""**Overview**
+
+{product["title"]} is a private, OpenAI-compatible Speech-to-Text API AMI powered by faster-whisper on Ubuntu 24.04 LTS. All audio stays inside your AWS VPC with zero external egress. Automatically accelerates with NVIDIA CUDA (float16) on GPU instances and falls back to int8 on CPU instances.
+
+Recommended instance type: {product["recommended_instance_type"]}.
+AMI: {ami_id} (us-east-1).
+
+**Launch checklist**
+
+1. Subscribe in AWS Marketplace (7-day free trial included), then launch on g6.xlarge, g6e.xlarge, g5.xlarge, g4dn.xlarge, or CPU instances (t3.xlarge / m6i.xlarge).
+2. Connect via AWS Systems Manager Session Manager (recommended) or SSH key-only fallback.
+3. Retrieve the auto-generated Bearer API key and verify /health.
+
+**Quick start**
+
+sudo corenova-whisper-ctl status
+sudo corenova-whisper-ctl show-key
+sudo corenova-whisper-ctl set-model large-v3-turbo
+sudo corenova-whisper-ctl set-idle-stop 30
+
+Optional S3 batch mode: set S3_INPUT_BUCKET and S3_OUTPUT_BUCKET in /etc/corenova/whisper.env and attach an IAM role with S3 read/write permissions.
+
+**Support**
+
+Email: support@corenovacloud.com
+Web: https://www.corenovacloud.com/"""
+
+
 def ai_inference_usage(product: dict[str, Any], ami_id: str) -> str:
     return f"""**Overview**
 
@@ -495,3 +651,60 @@ Email: support@corenovacloud.com
 Web: https://www.corenovacloud.com/
 
 Include AWS Region, AMI ID, EC2 Instance ID, instance type, and steps to reproduce."""
+
+
+def vllm_inference_usage(product: dict[str, Any], ami_id: str) -> str:
+    return f"""**Overview**
+
+{product["title"]} is a hardened Ubuntu 24.04 LTS GPU inference AMI built by CoreNova Intelligence Limited. It launches a private, OpenAI-compatible vLLM endpoint inside your AWS VPC with auto-generated Bearer API key authentication, optional persistent EBS model cache, and configurable idle GPU auto-stop.
+
+Recommended instance type: {product["recommended_instance_type"]}.
+AMI: {ami_id} (us-east-1).
+
+**Launch checklist**
+
+1. Subscribe in AWS Marketplace (7-day free trial included), then launch on g6.xlarge, g6e.xlarge, g5.xlarge, g4dn.xlarge, or multi-GPU instances.
+2. Note: New AWS accounts have a default GPU (G/P) vCPU quota of 0; request a quota increase in Service Quotas if launch fails with VcpuLimitExceeded.
+3. Optional: attach a secondary EBS volume for persistent model cache (auto-mounted at /var/lib/vllm/models on first boot).
+4. Connect via AWS Systems Manager Session Manager (recommended) or SSH key-only fallback.
+
+**Quick start**
+
+sudo corenova-vllm-ctl status
+sudo corenova-vllm-ctl show-key
+sudo corenova-vllm-ctl set-model Qwen/Qwen2.5-7B-Instruct
+sudo corenova-vllm-ctl set-idle-stop 30
+
+**Support**
+
+Email: support@corenovacloud.com
+Web: https://www.corenovacloud.com/"""
+
+
+def whisper_stt_usage(product: dict[str, Any], ami_id: str) -> str:
+    return f"""**Overview**
+
+{product["title"]} is a private, OpenAI-compatible Speech-to-Text API AMI powered by faster-whisper on Ubuntu 24.04 LTS. All audio stays inside your AWS VPC with zero external egress. Automatically accelerates with NVIDIA CUDA (float16) on GPU instances and falls back to int8 on CPU instances.
+
+Recommended instance type: {product["recommended_instance_type"]}.
+AMI: {ami_id} (us-east-1).
+
+**Launch checklist**
+
+1. Subscribe in AWS Marketplace (7-day free trial included), then launch on g6.xlarge, g6e.xlarge, g5.xlarge, g4dn.xlarge, or CPU instances (t3.xlarge / m6i.xlarge).
+2. Connect via AWS Systems Manager Session Manager (recommended) or SSH key-only fallback.
+3. Retrieve the auto-generated Bearer API key and verify /health.
+
+**Quick start**
+
+sudo corenova-whisper-ctl status
+sudo corenova-whisper-ctl show-key
+sudo corenova-whisper-ctl set-model large-v3-turbo
+sudo corenova-whisper-ctl set-idle-stop 30
+
+Optional S3 batch mode: set S3_INPUT_BUCKET and S3_OUTPUT_BUCKET in /etc/corenova/whisper.env and attach an IAM role with S3 read/write permissions.
+
+**Support**
+
+Email: support@corenovacloud.com
+Web: https://www.corenovacloud.com/"""

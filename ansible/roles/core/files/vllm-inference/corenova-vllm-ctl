@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# CoreNova vLLM management CLI
+set -euo pipefail
+
+ENV_FILE="/etc/corenova/vllm.env"
+
+usage() {
+  cat <<'EOF'
+Usage: corenova-vllm-ctl <command> [args]
+Commands:
+  status                    Show service status, GPU info, and /health output
+  show-key                  Print the generated API key
+  set-model <hf-model-id>   Switch VLLM_MODEL and restart vLLM
+  set-idle-stop <minutes>   Set idle auto-stop minutes (0 = disable)
+  logs                      Tail vLLM service logs
+EOF
+}
+
+cmd="${1:-help}"
+case "$cmd" in
+  status)
+    systemctl status corenova-vllm.service --no-pager || true
+    echo "--- /health ---"
+    curl -s http://127.0.0.1:8081/health | jq . || true
+    ;;
+  show-key)
+    grep '^VLLM_API_KEY=' "$ENV_FILE" | cut -d= -f2-
+    ;;
+  set-model)
+    model="${2:?model id required, e.g. Qwen/Qwen2.5-7B-Instruct}"
+    sed -i "s|^VLLM_MODEL=.*|VLLM_MODEL=${model}|" "$ENV_FILE"
+    systemctl restart corenova-vllm.service
+    echo "Switched VLLM_MODEL to ${model} and restarted corenova-vllm.service"
+    ;;
+  set-idle-stop)
+    mins="${2:?minutes required (0 to disable)}"
+    sed -i "s|^IDLE_STOP_MINUTES=.*|IDLE_STOP_MINUTES=${mins}|" "$ENV_FILE"
+    echo "Updated IDLE_STOP_MINUTES=${mins}"
+    ;;
+  logs)
+    journalctl -u corenova-vllm.service -f
+    ;;
+  *)
+    usage
+    exit 1
+    ;;
+esac

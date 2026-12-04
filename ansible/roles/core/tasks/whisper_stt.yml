@@ -1,0 +1,192 @@
+# CoreNova Whisper Speech-to-Text API Server AMI (Ubuntu 24.04 LTS, GPU + CPU)
+# MIT stack: faster-whisper + FastAPI OpenAI-compatible API + S3 batch worker + Idle Auto-Stop.
+
+- name: Install NVIDIA driver and CUDA 12.6 toolkit on Ubuntu 24.04
+  ansible.builtin.script: gpu-ubuntu/install-gpu.sh
+  environment:
+    CUDA_TOOLKIT_VERSION: "12-6"
+    DRIVER_PACKAGE: cuda-drivers-580
+    CUDA_KEYRING_URL: "https://developer.download.nvidia.com/compute/cuda/repos/ubuntu2404/x86_64/cuda-keyring_1.1-1_all.deb"
+  register: gpu_install
+  failed_when: gpu_install.rc != 0
+
+- name: Verify CUDA toolchain (headless)
+  ansible.builtin.script: gpu-ubuntu/verify-gpu.sh
+  environment:
+    VERIFY_GPU: "false"
+
+- name: Install ffmpeg, Caddy, Python 3 venv, jq, curl, and cuDNN runtime libraries
+  ansible.builtin.apt:
+    name:
+      - caddy
+      - curl
+      - ffmpeg
+      - jq
+      - openssl
+      - python3
+      - python3-pip
+      - python3-venv
+    state: present
+    update_cache: true
+
+- name: Create CoreNova Whisper directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0755"
+  loop:
+    - /opt/corenova/common
+    - /opt/corenova/whisper
+    - /etc/corenova
+    - /var/lib/whisper/models
+
+- name: Install faster-whisper and FastAPI into dedicated Python venv
+  ansible.builtin.shell: |
+    set -euo pipefail
+    python3 -m venv /opt/corenova/whisper/venv
+    /opt/corenova/whisper/venv/bin/pip install --no-cache-dir --upgrade pip
+    /opt/corenova/whisper/venv/bin/pip install --no-cache-dir \
+      faster-whisper \
+      fastapi \
+      "uvicorn[standard]" \
+      python-multipart \
+      boto3 \
+      nvidia-cublas-cu12 \
+      nvidia-cudnn-cu12
+  args:
+    creates: /opt/corenova/whisper/venv/bin/uvicorn
+
+- name: Install shared idle auto-stop script
+  ansible.builtin.copy:
+    src: common/idle-stop.sh
+    dest: /opt/corenova/common/idle-stop.sh
+    mode: "0755"
+
+- name: Install Whisper bootstrap, API server, S3 worker, and CLI
+  ansible.builtin.copy:
+    src: "{{ item.src }}"
+    dest: "{{ item.dest }}"
+    mode: "0755"
+  loop:
+    - src: whisper-stt/bootstrap.sh
+      dest: /opt/corenova/whisper/bootstrap.sh
+    - src: whisper-stt/server.py
+      dest: /opt/corenova/whisper/server.py
+    - src: whisper-stt/s3_batch_worker.py
+      dest: /opt/corenova/whisper/s3_batch_worker.py
+    - src: whisper-stt/corenova-whisper-ctl
+      dest: /usr/local/bin/corenova-whisper-ctl
+
+- name: Configure Caddy reverse proxy for Whisper API
+  ansible.builtin.copy:
+    dest: /etc/caddy/Caddyfile
+    mode: "0644"
+    content: |
+      :80 {
+        reverse_proxy 127.0.0.1:8000
+      }
+
+- name: Install systemd units for Whisper API, S3 batch worker, and idle auto-stop
+  ansible.builtin.copy:
+    dest: "/etc/systemd/system/{{ item.name }}"
+    mode: "0644"
+    content: "{{ item.content }}"
+  loop:
+    - name: corenova-whisper-bootstrap.service
+      content: |
+        [Unit]
+        Description=CoreNova Whisper First-Boot Bootstrap
+        After=network-online.target
+        Wants=network-online.target
+
+        [Service]
+        Type=oneshot
+        ExecStart=/opt/corenova/whisper/bootstrap.sh
+        RemainAfterExit=yes
+
+        [Install]
+        WantedBy=multi-user.target
+    - name: corenova-whisper.service
+      content: |
+        [Unit]
+        Description=CoreNova Private Whisper Speech-to-Text API
+        After=network-online.target corenova-whisper-bootstrap.service
+        Requires=corenova-whisper-bootstrap.service
+
+        [Service]
+        Type=simple
+        WorkingDirectory=/opt/corenova/whisper
+        EnvironmentFile=/etc/corenova/whisper.env
+        Environment="LD_LIBRARY_PATH=/opt/corenova/whisper/venv/lib/python3.12/site-packages/nvidia/cublas/lib:/opt/corenova/whisper/venv/lib/python3.12/site-packages/nvidia/cudnn/lib:/usr/local/cuda/lib64"
+        ExecStart=/opt/corenova/whisper/venv/bin/uvicorn server:app --host 127.0.0.1 --port 8000
+        Restart=always
+        RestartSec=5
+
+        [Install]
+        WantedBy=multi-user.target
+    - name: corenova-whisper-s3.service
+      content: |
+        [Unit]
+        Description=CoreNova Whisper S3 Batch Transcription Worker
+        After=corenova-whisper.service
+
+        [Service]
+        Type=oneshot
+        EnvironmentFile=/etc/corenova/whisper.env
+        ExecStart=/opt/corenova/whisper/venv/bin/python /opt/corenova/whisper/s3_batch_worker.py
+    - name: corenova-whisper-s3.timer
+      content: |
+        [Unit]
+        Description=Run CoreNova Whisper S3 Batch Worker every 2 minutes
+
+        [Timer]
+        OnBootSec=2min
+        OnUnitActiveSec=2min
+
+        [Install]
+        WantedBy=timers.target
+    - name: corenova-idle-stop.service
+      content: |
+        [Unit]
+        Description=CoreNova Idle GPU Auto-Stop Check
+
+        [Service]
+        Type=oneshot
+        ExecStart=/opt/corenova/common/idle-stop.sh
+    - name: corenova-idle-stop.timer
+      content: |
+        [Unit]
+        Description=Run CoreNova Idle GPU Auto-Stop Check every 5 minutes
+
+        [Timer]
+        OnBootSec=10min
+        OnUnitActiveSec=5min
+
+        [Install]
+        WantedBy=timers.target
+
+- name: Enable Whisper and supporting systemd units
+  ansible.builtin.systemd:
+    name: "{{ item }}"
+    enabled: true
+    daemon_reload: true
+  loop:
+    - caddy.service
+    - corenova-whisper-bootstrap.service
+    - corenova-whisper.service
+    - corenova-whisper-s3.timer
+    - corenova-idle-stop.timer
+
+- name: Allow HTTP/HTTPS through UFW for optional private VPC access
+  ansible.builtin.command: "{{ item }}"
+  loop:
+    - ufw allow 80/tcp
+    - ufw allow 443/tcp
+  changed_when: true
+
+- name: Verify Whisper server Python imports (headless)
+  ansible.builtin.command: /opt/corenova/whisper/venv/bin/python -c "import fastapi, faster_whisper, boto3"
+  changed_when: false
+
+- name: Marketplace pre-snapshot scrub
+  ansible.builtin.script: ai-inference/cleanup-scrub.sh

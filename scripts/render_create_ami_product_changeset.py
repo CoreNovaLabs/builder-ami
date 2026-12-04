@@ -31,6 +31,71 @@ def validate_ami(product_key: str, ami_id: str) -> None:
 
 def product_descriptions(product: dict[str, Any]) -> dict[str, Any]:
     title = product["title"]
+    profile = product.get("profile")
+    if profile == "vllm-inference":
+        return {
+            "ProductTitle": title,
+            "ShortDescription": (
+                "Launch a private, OpenAI-compatible vLLM GPU inference server inside your AWS VPC on Ubuntu 24.04 LTS. "
+                "Includes NVIDIA CUDA 12.6, Bearer API key auth, persistent EBS model cache, and idle GPU auto-stop."
+            ),
+            "LongDescription": (
+                f"{title} deploys a hardened, zero-egress vLLM inference server directly inside your AWS VPC.\n\n"
+                "**What you get**\n"
+                "- Ubuntu 24.04 LTS hardened baseline with NVIDIA driver 580, CUDA 12.6, Docker Engine, and NVIDIA Container Toolkit\n"
+                "- OpenAI-compatible /v1/chat/completions and /v1/models powered by vLLM (Apache-2.0) with auto-generated Bearer API key\n"
+                "- Built-in Idle GPU Auto-Stop (corenova-vllm-ctl set-idle-stop) to automatically shut down idle GPU instances and prevent overnight bill shock\n"
+                "- Auto-mount support for a secondary EBS volume at /var/lib/vllm/models so model weights persist across instance replacements\n"
+                "- Caddy reverse proxy, /health GPU diagnostics endpoint, and SSM-first administration\n\n"
+                "**Security model**\n"
+                "No hardcoded passwords, API keys, or model weights are baked into the AMI. Models are pulled on first boot directly into your VPC."
+            ),
+            "Highlights": [
+                "Private OpenAI-compatible vLLM server in your AWS VPC on Ubuntu 24.04 LTS + CUDA 12.6 (g4dn, g5, g6, g6e, p5).",
+                "Built-in Idle GPU Auto-Stop and persistent secondary EBS model cache to cut GPU cloud spend.",
+                "Zero baked-in secrets or weights; auto-generated Bearer API key, /health GPU diagnostics, and 7-day free trial.",
+            ],
+            "SearchKeywords": product.get("search_keywords") or ["vllm", "openai", "private llm", "gpu", "cuda"],
+            "Categories": product.get("categories") or ["Machine Learning", "Infrastructure Software"],
+            "LogoUrl": product["_aws"].get("logo_url"),
+            "AdditionalResources": [
+                {"Text": "CoreNova support", "Url": product["_aws"].get("support_url", "https://www.corenovacloud.com/en/support/")},
+                {"Text": "CoreNova security boundaries", "Url": product["_aws"].get("security_url", "https://www.corenovacloud.com/en/security/")},
+            ],
+            "SupportDescription": support_description(product),
+        }
+    if profile == "whisper-stt":
+        return {
+            "ProductTitle": title,
+            "ShortDescription": (
+                "Private, OpenAI-compatible Whisper Speech-to-Text API server (faster-whisper) inside your AWS VPC. "
+                "Auto-accelerates on NVIDIA GPUs (float16) with CPU fallback, S3 batch worker, and idle auto-stop."
+            ),
+            "LongDescription": (
+                f"{title} deploys a private, zero-egress Speech-to-Text API powered by faster-whisper (MIT) inside your AWS VPC — ideal for healthcare, legal, financial, and call-center audio that cannot leave your AWS account.\n\n"
+                "**What you get**\n"
+                "- Drop-in OpenAI-compatible /v1/audio/transcriptions and /v1/audio/translations (json, text, srt, vtt, verbose_json) with VAD filtering\n"
+                "- Automatic NVIDIA CUDA (float16) acceleration on g4dn/g5/g6/g6e GPUs with seamless CPU (int8) fallback\n"
+                "- Supports Whisper checkpoints up to large-v3 and large-v3-turbo downloaded on demand into your VPC\n"
+                "- Built-in optional in-VPC S3 batch transcription worker (corenova-whisper-s3.timer) and Idle GPU Auto-Stop\n"
+                "- Ubuntu 24.04 LTS hardened baseline, auto-generated Bearer API key, Caddy reverse proxy, and /health endpoint\n\n"
+                "**Security model**\n"
+                "All audio processing stays 100% inside your AWS VPC. No hardcoded secrets or model weights are baked into the AMI."
+            ),
+            "Highlights": [
+                "Drop-in OpenAI-compatible Whisper /v1/audio/transcriptions & /v1/audio/translations running 100% inside your AWS VPC.",
+                "Auto-accelerates on NVIDIA GPUs (g4dn, g5, g6, g6e) with faster-whisper float16, plus CPU int8 fallback.",
+                "Includes optional S3 batch transcription worker, Idle GPU Auto-Stop, Bearer API key auth, and 7-day free trial.",
+            ],
+            "SearchKeywords": product.get("search_keywords") or ["whisper", "speech to text", "faster-whisper", "transcription", "gpu"],
+            "Categories": product.get("categories") or ["Machine Learning", "Infrastructure Software"],
+            "LogoUrl": product["_aws"].get("logo_url"),
+            "AdditionalResources": [
+                {"Text": "CoreNova support", "Url": product["_aws"].get("support_url", "https://www.corenovacloud.com/en/support/")},
+                {"Text": "CoreNova security boundaries", "Url": product["_aws"].get("security_url", "https://www.corenovacloud.com/en/security/")},
+            ],
+            "SupportDescription": support_description(product),
+        }
     arch_label = "ARM64 / Graviton" if product["architecture"] == "arm64" else "x86_64"
     short = (
         "Replace public SSH jump-host administration for Amazon EKS with a private, "
@@ -345,7 +410,21 @@ def render_change_set(
                             "Type": "UsageBasedPricingTerm",
                             "CurrencyCode": "USD",
                             "RateCards": [{"RateCard": rate_card(product)}],
-                        }
+                        },
+                        *(
+                            [
+                                {
+                                    "Type": "FreeTrialPricingTerm",
+                                    "Duration": f"P{int(product['free_trial_days'])}D",
+                                    "Grants": [
+                                        {"DimensionKey": instance_type}
+                                        for instance_type in product_instance_types(product)
+                                    ],
+                                }
+                            ]
+                            if product.get("free_trial_days")
+                            else []
+                        ),
                     ],
                 },
             },

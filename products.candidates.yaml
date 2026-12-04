@@ -124,3 +124,127 @@ products:
       - c7g.xlarge
     source_ami:
       ssm_parameter: /aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-arm64
+
+  - key: vllm-inference-ubuntu-2404-x86_64
+    title: "CoreNova vLLM Private Inference Server AMI (Ubuntu 24.04, CUDA, OpenAI API)"
+    entity_id: pending-create
+    visibility: Limited
+    profile: vllm-inference
+    architecture: x86_64
+    operating_system_name: UBUNTU
+    operating_system_version: "24.04 LTS"
+    ssh_username: ubuntu
+    scanning_port: 22
+    root_device_name: /dev/sda1
+    root_volume_size: 30
+    layout: ext4
+    filesystem: ext4
+    recommended_instance_type: g6.xlarge
+    build_instance_type: t3.large
+    free_trial_days: 7
+    pricing_hourly_usd: "0.15"
+    pricing_by_instance_type:
+      g4dn.xlarge: "0.15"
+      g4dn.2xlarge: "0.15"
+      g4dn.4xlarge: "0.15"
+      g5.xlarge: "0.15"
+      g5.2xlarge: "0.15"
+      g5.4xlarge: "0.15"
+      g6.xlarge: "0.15"
+      g6.2xlarge: "0.15"
+      g6.4xlarge: "0.15"
+      g6e.xlarge: "0.30"
+      g6e.2xlarge: "0.30"
+      g5.12xlarge: "0.80"
+      g6.12xlarge: "0.80"
+      g6e.12xlarge: "0.80"
+      p5.48xlarge: "2.50"
+    categories:
+      - Machine Learning
+      - Infrastructure Software
+    search_keywords:
+      - vllm
+      - openai compatible
+      - private llm
+      - gpu inference
+      - cuda
+    targeting_buyer_accounts:
+      - "582920575154"
+      - "855590908657"
+      - "297512042063"
+    instance_types:
+      - g4dn.xlarge
+      - g4dn.2xlarge
+      - g4dn.4xlarge
+      - g5.xlarge
+      - g5.2xlarge
+      - g5.4xlarge
+      - g6.xlarge
+      - g6.2xlarge
+      - g6.4xlarge
+      - g6e.xlarge
+      - g6e.2xlarge
+      - g5.12xlarge
+      - g6.12xlarge
+      - g6e.12xlarge
+      - p5.48xlarge
+    source_ami:
+      ssm_parameter: /aws/service/canonical/ubuntu/server/24.04/stable/current/amd64/hvm/ebs-gp3/ami-id
+
+  - key: whisper-stt-ubuntu-2404-x86_64
+    title: "CoreNova Whisper Speech-to-Text API Server AMI (GPU & CPU, faster-whisper)"
+    entity_id: pending-create
+    visibility: Limited
+    profile: whisper-stt
+    architecture: x86_64
+    operating_system_name: UBUNTU
+    operating_system_version: "24.04 LTS"
+    ssh_username: ubuntu
+    scanning_port: 22
+    root_device_name: /dev/sda1
+    root_volume_size: 30
+    layout: ext4
+    filesystem: ext4
+    recommended_instance_type: g6.xlarge
+    build_instance_type: t3.large
+    free_trial_days: 7
+    pricing_hourly_usd: "0.12"
+    pricing_by_instance_type:
+      t3.xlarge: "0.05"
+      m6i.xlarge: "0.05"
+      c6i.xlarge: "0.05"
+      g4dn.xlarge: "0.12"
+      g4dn.2xlarge: "0.12"
+      g5.xlarge: "0.12"
+      g5.2xlarge: "0.12"
+      g6.xlarge: "0.12"
+      g6.2xlarge: "0.12"
+      g6e.xlarge: "0.20"
+      g6e.2xlarge: "0.20"
+    categories:
+      - Machine Learning
+      - Infrastructure Software
+    search_keywords:
+      - whisper
+      - speech to text
+      - faster-whisper
+      - transcription
+      - gpu audio
+    targeting_buyer_accounts:
+      - "582920575154"
+      - "855590908657"
+      - "297512042063"
+    instance_types:
+      - t3.xlarge
+      - m6i.xlarge
+      - c6i.xlarge
+      - g4dn.xlarge
+      - g4dn.2xlarge
+      - g5.xlarge
+      - g5.2xlarge
+      - g6.xlarge
+      - g6.2xlarge
+      - g6e.xlarge
+      - g6e.2xlarge
+    source_ami:
+      ssm_parameter: /aws/service/canonical/ubuntu/server/24.04/stable/current/amd64/hvm/ebs-gp3/ami-id

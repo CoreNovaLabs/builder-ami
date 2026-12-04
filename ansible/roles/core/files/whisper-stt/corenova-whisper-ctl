@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# CoreNova Whisper Speech-to-Text management CLI
+set -euo pipefail
+
+ENV_FILE="/etc/corenova/whisper.env"
+
+usage() {
+  cat <<'EOF'
+Usage: corenova-whisper-ctl <command> [args]
+Commands:
+  status                    Show service status and /health JSON
+  show-key                  Print the generated Bearer API key
+  set-model <name>          Set default Whisper model (e.g. large-v3-turbo, large-v3, small)
+  set-idle-stop <minutes>   Set idle auto-stop minutes (0 = disable)
+  logs                      Tail Whisper API logs
+EOF
+}
+
+cmd="${1:-help}"
+case "$cmd" in
+  status)
+    systemctl status corenova-whisper.service --no-pager || true
+    echo "--- /health ---"
+    curl -s http://127.0.0.1:8000/health | jq . || true
+    ;;
+  show-key)
+    grep '^WHISPER_API_KEY=' "$ENV_FILE" | cut -d= -f2-
+    ;;
+  set-model)
+    model="${2:?model name required, e.g. large-v3-turbo}"
+    sed -i "s|^WHISPER_DEFAULT_MODEL=.*|WHISPER_DEFAULT_MODEL=${model}|" "$ENV_FILE"
+    systemctl restart corenova-whisper.service
+    echo "Updated WHISPER_DEFAULT_MODEL=${model} and restarted corenova-whisper.service"
+    ;;
+  set-idle-stop)
+    mins="${2:?minutes required (0 to disable)}"
+    sed -i "s|^IDLE_STOP_MINUTES=.*|IDLE_STOP_MINUTES=${mins}|" "$ENV_FILE"
+    echo "Updated IDLE_STOP_MINUTES=${mins}"
+    ;;
+  logs)
+    journalctl -u corenova-whisper.service -f
+    ;;
+  *)
+    usage
+    exit 1
+    ;;
+esac
