@@ -54,6 +54,7 @@
       nvidia-cublas-cu12 \
       nvidia-cudnn-cu12
   args:
+    executable: /bin/bash
     creates: /opt/corenova/whisper/venv/bin/uvicorn
 
 - name: Install shared idle auto-stop script
