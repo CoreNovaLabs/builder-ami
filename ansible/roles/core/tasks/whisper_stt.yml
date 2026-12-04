@@ -187,6 +187,3 @@
 - name: Verify Whisper server Python imports (headless)
   ansible.builtin.command: /opt/corenova/whisper/venv/bin/python -c "import fastapi, faster_whisper, boto3"
   changed_when: false
-
-- name: Marketplace pre-snapshot scrub
-  ansible.builtin.script: ai-inference/cleanup-scrub.sh

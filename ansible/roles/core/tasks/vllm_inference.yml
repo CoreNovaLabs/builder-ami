@@ -164,6 +164,3 @@
     - ufw allow 80/tcp
     - ufw allow 443/tcp
   changed_when: true
-
-- name: Marketplace pre-snapshot scrub
-  ansible.builtin.script: ai-inference/cleanup-scrub.sh
