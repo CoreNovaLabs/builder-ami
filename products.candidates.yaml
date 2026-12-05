@@ -127,8 +127,10 @@ products:
 
   - key: vllm-inference-ubuntu-2404-x86_64
     title: "CoreNova vLLM Private Inference AMI (Ubuntu 24.04, CUDA, OpenAI API)"
-    entity_id: pending-create
-    visibility: Limited
+    entity_id: prod-km423hrzf65k2
+    prodview_url: https://aws.amazon.com/marketplace/pp/prodview-rm9xyi90g2w0ueodqogz7b9t
+    docs_url: https://docs.corenovacloud.com/vllm-inference-ami/
+    visibility: Public
     profile: vllm-inference
     architecture: x86_64
     operating_system_name: UBUNTU
@@ -193,8 +195,10 @@ products:
 
   - key: whisper-stt-ubuntu-2404-x86_64
     title: "CoreNova Whisper Speech-to-Text API AMI (GPU & CPU, faster-whisper)"
-    entity_id: pending-create
-    visibility: Limited
+    entity_id: prod-ekfzpxnrstcjm
+    prodview_url: https://aws.amazon.com/marketplace/pp/prodview-9lngaxyk9b0hq9w47qwl86yll
+    docs_url: https://docs.corenovacloud.com/whisper-stt-ami/
+    visibility: Public
     profile: whisper-stt
     architecture: x86_64
     operating_system_name: UBUNTU
