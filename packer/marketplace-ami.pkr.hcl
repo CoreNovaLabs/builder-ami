@@ -69,11 +69,6 @@ variable "build_subnet_id" {
   type = string
 }
 
-variable "spot_price" {
-  type    = string
-  default = "auto"
-}
-
 locals {
   ami_name = "corenova-${var.product_key}-${var.version_title}-${formatdate("YYYYMMDD-hhmm", timestamp())}"
 }
@@ -83,7 +78,6 @@ source "amazon-ebs" "marketplace" {
   source_ami                                = var.source_ami_id
   subnet_id                                 = var.build_subnet_id
   instance_type                             = var.build_instance_type
-  spot_price                                = var.spot_price
   ssh_username                              = var.ssh_username
   associate_public_ip_address               = true
   temporary_security_group_source_public_ip = true
