@@ -21,7 +21,7 @@ def main() -> None:
         product["_aws"] = config["aws"]
         if not args.offline and not is_placeholder_entity(product.get("entity_id")):
             assert_marketplace_product(product)
-        print(f"{product['key']}\t{product['entity_id']}\t{product['title']}")
+        print(f"{product['key']}\t{product.get('entity_id', 'pending-create')}\t{product['title']}")
 
 
 if __name__ == "__main__":
