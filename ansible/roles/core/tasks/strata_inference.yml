@@ -18,17 +18,29 @@
 - name: Install Docker Engine and NVIDIA container toolkit
   ansible.builtin.script: ai-inference/install-container-toolkit.sh
 
-- name: Install Caddy, jq, curl, awscli, and Python3 utilities
+- name: Install Caddy, jq, curl, unzip, and Python3 utilities
   ansible.builtin.apt:
     name:
-      - awscli
       - caddy
       - curl
       - jq
       - openssl
       - python3
+      - unzip
     state: present
     update_cache: true
+
+- name: Install AWS CLI v2 for optional VPC-only S3 model sync
+  ansible.builtin.shell: |
+    set -euo pipefail
+    if ! command -v aws >/dev/null 2>&1; then
+      curl -fsSL "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip" -o /tmp/awscliv2.zip
+      unzip -q /tmp/awscliv2.zip -d /tmp
+      /tmp/aws/install
+      rm -rf /tmp/awscliv2.zip /tmp/aws
+    fi
+  args:
+    creates: /usr/local/bin/aws
 
 - name: Pre-pull Strata CUDA 13 runtime image so buyer boot skips engine download
   ansible.builtin.command: docker pull ghcr.io/niko1221/strata:0.2.29-cuda13
