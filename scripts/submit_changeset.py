@@ -52,7 +52,7 @@ def assert_expected_caller(intent: str, expected_account_id: str) -> dict:
 
 def assert_allowed_change_set(path: Path, *, allow_new_products: bool = False) -> dict:
     config = load_config()
-    allowed = {(p["entity_id"], p["title"]) for p in config["products"]}
+    allowed = {(p["entity_id"], p["title"]) for p in config["products"] if p.get("entity_id")}
     allowed_ids = {entity_id for entity_id, _ in allowed}
     data = json.loads(path.read_text(encoding="utf-8"))
     creates_new_product = any(
