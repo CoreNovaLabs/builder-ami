@@ -14,6 +14,7 @@ on:
         options:
           - vllm-inference-ubuntu-2404-x86_64
           - whisper-stt-ubuntu-2404-x86_64
+          - strata-inference-ubuntu-2404-x86_64
           - ai-inference-ubuntu-2204-x86_64
       confirmation:
         description: Type RUN_GPU_AMI_BUILD
@@ -93,7 +94,7 @@ jobs:
           ${{
             github.event_name == 'workflow_dispatch'
             && fromJSON(format('["{0}"]', inputs.product))
-            || fromJSON('["vllm-inference-ubuntu-2404-x86_64", "whisper-stt-ubuntu-2404-x86_64", "ai-inference-ubuntu-2204-x86_64"]')
+            || fromJSON('["vllm-inference-ubuntu-2404-x86_64", "whisper-stt-ubuntu-2404-x86_64", "strata-inference-ubuntu-2404-x86_64", "ai-inference-ubuntu-2204-x86_64"]')
           }}
     steps:
       - name: Check out source

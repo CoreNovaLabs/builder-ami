@@ -1,0 +1,127 @@
+#!/usr/bin/env bash
+# CoreNova Strata Single-GPU MoE management CLI
+set -euo pipefail
+
+ENV_FILE="/etc/corenova/strata.env"
+
+usage() {
+  cat <<'EOF'
+Usage: corenova-strata-ctl <command> [args]
+Commands:
+  status                         Show service status, GPU/RAM info, and /health output
+  show-key                       Print the generated API key
+  connect                        Print ready-to-paste cURL, OpenAI SDK, and Anthropic SDK snippets
+  set-model <family> <model>     Switch STRATA_FAMILY / STRATA_MODEL and restart Strata
+                                 Examples:
+                                   corenova-strata-ctl set-model inkling-2-mini SQ-20
+                                   corenova-strata-ctl set-model qwen IQ2_XS
+                                   corenova-strata-ctl set-model hy4-flash SQ-64
+  set-s3-model <s3-uri>          Sync private model weights from S3 (VPC-only) and restart
+  set-parallel <n>               Set concurrent batch slots (e.g. 1, 2, 4) and restart
+  set-idle-stop <minutes>        Set idle GPU auto-stop minutes (0 = disable)
+  enable-tls <domain>            Configure Caddy automatic HTTPS for a custom domain
+  logs                           Tail Strata service logs
+EOF
+}
+
+get_key() {
+  grep '^STRATA_API_KEY=' "$ENV_FILE" | cut -d= -f2-
+}
+
+get_endpoint() {
+  local token ip
+  token="$(curl -s -X PUT "http://169.254.169.254/latest/api/token" -H "X-aws-ec2-metadata-token-ttl-seconds: 60" || true)"
+  ip=""
+  if [[ -n "$token" ]]; then
+    ip="$(curl -s -H "X-aws-ec2-metadata-token: $token" http://169.254.169.254/latest/meta-data/public-ipv4 || true)"
+    if [[ -z "$ip" || "$ip" == *"404"* ]]; then
+      ip="$(curl -s -H "X-aws-ec2-metadata-token: $token" http://169.254.169.254/latest/meta-data/local-ipv4 || true)"
+    fi
+  fi
+  echo "${ip:-127.0.0.1}"
+}
+
+cmd="${1:-help}"
+case "$cmd" in
+  status)
+    systemctl status corenova-strata.service --no-pager || true
+    echo "--- /health ---"
+    curl -s http://127.0.0.1:8081/health | jq . || true
+    ;;
+  show-key)
+    get_key
+    ;;
+  connect)
+    KEY="$(get_key)"
+    HOST="$(get_endpoint)"
+    cat <<EOF
+# 1. OpenAI-compatible cURL
+curl http://${HOST}/v1/chat/completions \\
+  -H "Authorization: Bearer ${KEY}" \\
+  -H "Content-Type: application/json" \\
+  -d '{"model":"strata","messages":[{"role":"user","content":"Write a hello world in Python."}]}'
+
+# 2. Python OpenAI SDK
+from openai import OpenAI
+client = OpenAI(base_url="http://${HOST}/v1", api_key="${KEY}")
+
+# 3. Anthropic-compatible (Claude Code / OpenCode / Coding Agents)
+export ANTHROPIC_BASE_URL="http://${HOST}"
+export ANTHROPIC_AUTH_TOKEN="${KEY}"
+EOF
+    ;;
+  set-model)
+    family="${2:?family required, e.g. inkling-2-mini, qwen, hy4-flash}"
+    model="${3:?model required, e.g. SQ-10, SQ-20, IQ2_XS, SQ-64}"
+    sed -i "s|^STRATA_FAMILY=.*|STRATA_FAMILY=${family}|" "$ENV_FILE"
+    sed -i "s|^STRATA_MODEL=.*|STRATA_MODEL=${model}|" "$ENV_FILE"
+    sed -i "s|^STRATA_MODEL_S3_URI=.*|STRATA_MODEL_S3_URI=|" "$ENV_FILE"
+    systemctl restart corenova-strata.service
+    echo "Switched to FAMILY=${family} MODEL=${model} and restarted corenova-strata.service"
+    ;;
+  set-s3-model)
+    uri="${2:?S3 URI required, e.g. s3://my-bucket/models/inkling-sq20/}"
+    sed -i "s|^STRATA_MODEL_S3_URI=.*|STRATA_MODEL_S3_URI=${uri}|" "$ENV_FILE"
+    systemctl restart corenova-strata.service
+    echo "Configured STRATA_MODEL_S3_URI=${uri} and restarted corenova-strata.service"
+    ;;
+  set-parallel)
+    n="${2:?parallel slots required, e.g. 2}"
+    sed -i "s|^STRATA_PARALLEL=.*|STRATA_PARALLEL=${n}|" "$ENV_FILE"
+    systemctl restart corenova-strata.service
+    echo "Updated STRATA_PARALLEL=${n} and restarted corenova-strata.service"
+    ;;
+  set-idle-stop)
+    mins="${2:?minutes required (0 to disable)}"
+    sed -i "s|^IDLE_STOP_MINUTES=.*|IDLE_STOP_MINUTES=${mins}|" "$ENV_FILE"
+    echo "Updated IDLE_STOP_MINUTES=${mins}"
+    ;;
+  enable-tls)
+    domain="${2:?domain required, e.g. llm.example.com}"
+    cat >/etc/caddy/Caddyfile <<EOF
+${domain} {
+  handle /health {
+    reverse_proxy 127.0.0.1:8081
+  }
+  handle /healthz {
+    reverse_proxy 127.0.0.1:8081
+  }
+  handle / {
+    reverse_proxy 127.0.0.1:8081
+  }
+  handle {
+    reverse_proxy 127.0.0.1:8080
+  }
+}
+EOF
+    systemctl reload caddy
+    echo "Enabled automatic HTTPS via Caddy for https://${domain}"
+    ;;
+  logs)
+    journalctl -u corenova-strata.service -f
+    ;;
+  *)
+    usage
+    exit 1
+    ;;
+esac

@@ -142,6 +142,8 @@ def usage_instructions(product: dict[str, Any], ami_id: str) -> str:
         return vllm_inference_usage(product, ami_id)
     if product.get("profile") == "whisper-stt":
         return whisper_stt_usage(product, ami_id)
+    if product.get("profile") == "strata-inference":
+        return strata_inference_usage(product, ami_id)
 
     checks = [
         "systemctl is-active rsyslog",
@@ -352,6 +354,25 @@ Stack:
 - Auto-detects NVIDIA GPU (float16) with seamless CPU fallback (int8) on CPU instances.
 - OpenAI-compatible /v1/audio/transcriptions and /v1/audio/translations (json, text, srt, vtt, verbose_json) + /health endpoint.
 - Optional in-VPC S3 batch transcription worker (corenova-whisper-s3.timer) and configurable idle GPU auto-stop.
+- No model weights, secrets, or keys are baked into the AMI.
+
+Architecture: {product["architecture"]}
+Storage layout: {product["layout"]}
+Filesystem: {product["filesystem"]}{source_line}
+AMI: {ami_id} (us-east-1)"""
+
+    if product.get("profile") == "strata-inference":
+        source_line = f"\nSource AMI: {source_ami_id} (us-east-1)" if source_ami_id else ""
+        return f"""{product["title"]}
+
+Version: {effective_version}
+
+Stack:
+- Ubuntu 24.04 LTS hardened baseline (SSH key-only, root login disabled, UFW, auditd, unattended-upgrades).
+- NVIDIA driver 580 + CUDA 12.6 toolkit + Docker Engine + NVIDIA Container Toolkit.
+- Pre-pulled Strata Inference Engine (MIT, v0.2.29-cuda13) managed via systemd (corenova-strata.service) for heterogeneous GPU + RAM + NVMe MoE inference.
+- Dual OpenAI-compatible (/v1/chat/completions) and Anthropic-compatible (/v1/messages) APIs with auto-generated Bearer/x-api-key authentication.
+- Automatic EC2 NVMe Instance Store / secondary EBS mounting at /var/lib/strata, S3 private model sync support, Caddy reverse proxy (optional one-command TLS), /healthz GPU/RAM status page, and idle GPU auto-stop.
 - No model weights, secrets, or keys are baked into the AMI.
 
 Architecture: {product["architecture"]}
@@ -708,3 +729,36 @@ Optional S3 batch mode: set S3_INPUT_BUCKET and S3_OUTPUT_BUCKET in /etc/corenov
 
 Email: support@corenovacloud.com
 Web: https://www.corenovacloud.com/"""
+
+
+
+def strata_inference_usage(product: dict[str, Any], ami_id: str) -> str:
+    return f"""**Overview**
+
+{product["title"]} is a hardened Ubuntu 24.04 LTS single-GPU MoE inference AMI built by CoreNova Intelligence Limited. It runs the MIT-licensed Strata Inference Engine inside your AWS VPC with OpenAI-compatible (/v1/chat/completions) and Anthropic-compatible (/v1/messages) APIs, automatic EC2 NVMe storage mounting, auto-generated API key authentication, optional S3 private model sync, and configurable idle GPU auto-stop.
+
+Recommended instance type: {product["recommended_instance_type"]}.
+AMI: {ami_id} (us-east-1).
+
+**Launch checklist**
+
+1. Subscribe in AWS Marketplace (7-day free trial included), then launch on g6.4xlarge, g5.4xlarge, g6e.2xlarge, or other supported g4dn/g5/g6/g6e instances.
+2. Note: New AWS accounts have a default GPU (G/P) vCPU quota of 0; request a quota increase in Service Quotas if launch fails with VcpuLimitExceeded.
+3. EC2 local NVMe Instance Store (or an attached secondary EBS volume) is automatically formatted and mounted at /var/lib/strata on first boot for fast model and n-gram table storage.
+4. Connect via AWS Systems Manager Session Manager (recommended) or SSH key-only fallback.
+
+**Quick start**
+
+sudo corenova-strata-ctl status
+sudo corenova-strata-ctl show-key
+sudo corenova-strata-ctl connect
+sudo corenova-strata-ctl set-model inkling-2-mini SQ-20
+sudo corenova-strata-ctl set-idle-stop 30
+
+Optional VPC-only S3 model loading: sudo corenova-strata-ctl set-s3-model s3://your-bucket/models/
+Optional automatic HTTPS: sudo corenova-strata-ctl enable-tls llm.yourdomain.com
+
+**Support**
+
+Email: support@corenovacloud.com
+Web: https://docs.corenovacloud.com/strata-inference-ami/"""

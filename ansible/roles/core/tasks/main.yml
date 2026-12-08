@@ -211,6 +211,10 @@
   ansible.builtin.import_tasks: whisper_stt.yml
   when: product_profile | default('hardened-linux') == "whisper-stt"
 
+- name: Configure Strata single-GPU MoE inference profile
+  ansible.builtin.import_tasks: strata_inference.yml
+  when: product_profile | default('hardened-linux') == "strata-inference"
+
 - name: Initialize AIDE database
   # The GPU/AI profiles ship multi-GB CUDA trees that make the build-time
   # AIDE scan impractical; those listings do not advertise AIDE.
@@ -228,7 +232,7 @@
   args:
     creates: /var/lib/aide/aide.db.gz
   failed_when: false
-  when: product_profile | default('hardened-linux') not in ['gpu-ubuntu', 'ai-inference', 'vllm-inference', 'whisper-stt']
+  when: product_profile | default('hardened-linux') not in ['gpu-ubuntu', 'ai-inference', 'vllm-inference', 'whisper-stt', 'strata-inference']
 
 - name: Remove temporary package caches
   ansible.builtin.shell: |

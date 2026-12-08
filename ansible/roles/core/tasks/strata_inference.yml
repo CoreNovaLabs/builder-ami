@@ -1,0 +1,179 @@
+# Strata Inference Engine packaged by CoreNova (Single-GPU MoE, Ubuntu 24.04 LTS)
+# MIT-licensed Strata inference engine + Caddy reverse proxy + NVMe auto-mount + Idle Auto-Stop.
+
+- name: Install NVIDIA driver 580 and CUDA 12.6 toolkit on Ubuntu 24.04
+  ansible.builtin.script: gpu-ubuntu/install-gpu.sh
+  environment:
+    CUDA_TOOLKIT_VERSION: "12-6"
+    DRIVER_PACKAGE: cuda-drivers-580
+    CUDA_KEYRING_URL: "https://developer.download.nvidia.com/compute/cuda/repos/ubuntu2404/x86_64/cuda-keyring_1.1-1_all.deb"
+  register: gpu_install
+  failed_when: gpu_install.rc != 0
+
+- name: Verify CUDA toolchain (headless)
+  ansible.builtin.script: gpu-ubuntu/verify-gpu.sh
+  environment:
+    VERIFY_GPU: "false"
+
+- name: Install Docker Engine and NVIDIA container toolkit
+  ansible.builtin.script: ai-inference/install-container-toolkit.sh
+
+- name: Install Caddy, jq, curl, awscli, and Python3 utilities
+  ansible.builtin.apt:
+    name:
+      - awscli
+      - caddy
+      - curl
+      - jq
+      - openssl
+      - python3
+    state: present
+    update_cache: true
+
+- name: Pre-pull Strata CUDA 13 runtime image so buyer boot skips engine download
+  ansible.builtin.command: docker pull ghcr.io/niko1221/strata:0.2.29-cuda13
+  changed_when: true
+
+- name: Create CoreNova Strata directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0755"
+  loop:
+    - /opt/corenova/common
+    - /opt/corenova/strata
+    - /etc/corenova
+    - /var/lib/strata
+    - /var/lib/strata/custom-models
+
+- name: Install shared idle auto-stop script
+  ansible.builtin.copy:
+    src: common/idle-stop.sh
+    dest: /opt/corenova/common/idle-stop.sh
+    mode: "0755"
+
+- name: Install Strata bootstrap, runner, health server, and CLI
+  ansible.builtin.copy:
+    src: "{{ item.src }}"
+    dest: "{{ item.dest }}"
+    mode: "0755"
+  loop:
+    - src: strata-inference/bootstrap.sh
+      dest: /opt/corenova/strata/bootstrap.sh
+    - src: strata-inference/run-strata.sh
+      dest: /opt/corenova/strata/run-strata.sh
+    - src: strata-inference/health.py
+      dest: /opt/corenova/strata/health.py
+    - src: strata-inference/corenova-strata-ctl
+      dest: /usr/local/bin/corenova-strata-ctl
+
+- name: Configure Caddy reverse proxy for Strata
+  ansible.builtin.copy:
+    dest: /etc/caddy/Caddyfile
+    mode: "0644"
+    content: |
+      :80 {
+        handle /health {
+          reverse_proxy 127.0.0.1:8081
+        }
+        handle /healthz {
+          reverse_proxy 127.0.0.1:8081
+        }
+        handle / {
+          reverse_proxy 127.0.0.1:8081
+        }
+        handle {
+          reverse_proxy 127.0.0.1:8080
+        }
+      }
+
+- name: Allow HTTP/HTTPS through UFW for optional private VPC API access
+  ansible.builtin.command: "{{ item }}"
+  loop:
+    - ufw allow 80/tcp
+    - ufw allow 443/tcp
+  changed_when: true
+
+- name: Install systemd units for Strata, health/status UI, and idle auto-stop
+  ansible.builtin.copy:
+    dest: "/etc/systemd/system/{{ item.name }}"
+    mode: "0644"
+    content: "{{ item.content }}"
+  loop:
+    - name: corenova-strata-bootstrap.service
+      content: |
+        [Unit]
+        Description=CoreNova Strata First-Boot Bootstrap
+        After=network-online.target docker.service
+        Wants=network-online.target
+
+        [Service]
+        Type=oneshot
+        ExecStart=/opt/corenova/strata/bootstrap.sh
+        RemainAfterExit=yes
+
+        [Install]
+        WantedBy=multi-user.target
+    - name: corenova-strata.service
+      content: |
+        [Unit]
+        Description=CoreNova Strata Single-GPU MoE Inference Server
+        After=docker.service corenova-strata-bootstrap.service
+        Requires=docker.service corenova-strata-bootstrap.service
+
+        [Service]
+        Type=simple
+        ExecStartPre=-/usr/bin/docker rm -f corenova-strata
+        ExecStart=/opt/corenova/strata/run-strata.sh
+        ExecStop=-/usr/bin/docker stop -t 120 corenova-strata
+        TimeoutStopSec=135
+        Restart=on-failure
+        RestartSec=10
+
+        [Install]
+        WantedBy=multi-user.target
+    - name: corenova-strata-health.service
+      content: |
+        [Unit]
+        Description=CoreNova Strata Health and Status Endpoint
+        After=network.target
+
+        [Service]
+        Type=simple
+        ExecStart=/usr/bin/python3 /opt/corenova/strata/health.py
+        Restart=always
+        RestartSec=3
+
+        [Install]
+        WantedBy=multi-user.target
+    - name: corenova-idle-stop.service
+      content: |
+        [Unit]
+        Description=CoreNova Idle GPU Auto-Stop Check
+
+        [Service]
+        Type=oneshot
+        ExecStart=/opt/corenova/common/idle-stop.sh
+    - name: corenova-idle-stop.timer
+      content: |
+        [Unit]
+        Description=Run CoreNova Idle GPU Auto-Stop Check every 5 minutes
+
+        [Timer]
+        OnBootSec=10min
+        OnUnitActiveSec=5min
+
+        [Install]
+        WantedBy=timers.target
+
+- name: Enable Strata and supporting systemd units (start on buyer boot)
+  ansible.builtin.systemd:
+    name: "{{ item }}"
+    enabled: true
+    daemon_reload: true
+  loop:
+    - caddy.service
+    - corenova-strata-bootstrap.service
+    - corenova-strata.service
+    - corenova-strata-health.service
+    - corenova-idle-stop.timer

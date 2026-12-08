@@ -252,3 +252,74 @@ products:
       - g6e.2xlarge
     source_ami:
       ssm_parameter: /aws/service/canonical/ubuntu/server/24.04/stable/current/amd64/hvm/ebs-gp3/ami-id
+
+  - key: strata-inference-ubuntu-2404-x86_64
+    title: "Strata Inference Engine packaged by CoreNova (Single-GPU MoE)"
+    docs_url: https://docs.corenovacloud.com/strata-inference-ami/
+    visibility: Limited
+    profile: strata-inference
+    architecture: x86_64
+    operating_system_name: UBUNTU
+    operating_system_version: "24.04 LTS"
+    ssh_username: ubuntu
+    scanning_port: 22
+    root_device_name: /dev/sda1
+    root_volume_size: 30
+    layout: ext4
+    filesystem: ext4
+    recommended_instance_type: g6.4xlarge
+    build_instance_type: t3.large
+    free_trial_days: 7
+    pricing_hourly_usd: "0.18"
+    pricing_by_instance_type:
+      g4dn.xlarge: "0.18"
+      g4dn.2xlarge: "0.18"
+      g4dn.4xlarge: "0.18"
+      g5.xlarge: "0.18"
+      g5.2xlarge: "0.18"
+      g5.4xlarge: "0.18"
+      g5.8xlarge: "0.28"
+      g5.12xlarge: "0.45"
+      g6.xlarge: "0.18"
+      g6.2xlarge: "0.18"
+      g6.4xlarge: "0.18"
+      g6.8xlarge: "0.28"
+      g6.12xlarge: "0.45"
+      g6e.xlarge: "0.28"
+      g6e.2xlarge: "0.28"
+      g6e.4xlarge: "0.45"
+      g6e.12xlarge: "0.75"
+    categories:
+      - Machine Learning
+      - Infrastructure Software
+    search_keywords:
+      - strata
+      - moe inference
+      - single gpu llm
+      - anthropic api
+      - openai compatible
+      - coding agent
+    targeting_buyer_accounts:
+      - "582920575154"
+      - "855590908657"
+      - "297512042063"
+    instance_types:
+      - g4dn.xlarge
+      - g4dn.2xlarge
+      - g4dn.4xlarge
+      - g5.xlarge
+      - g5.2xlarge
+      - g5.4xlarge
+      - g5.8xlarge
+      - g5.12xlarge
+      - g6.xlarge
+      - g6.2xlarge
+      - g6.4xlarge
+      - g6.8xlarge
+      - g6.12xlarge
+      - g6e.xlarge
+      - g6e.2xlarge
+      - g6e.4xlarge
+      - g6e.12xlarge
+    source_ami:
+      ssm_parameter: /aws/service/canonical/ubuntu/server/24.04/stable/current/amd64/hvm/ebs-gp3/ami-id
