@@ -276,45 +276,6 @@ def additional_resources(product: dict[str, Any]) -> list[dict[str, str]]:
 
 def support_description(product: dict[str, Any]) -> str:
     profile = product.get("profile")
-    if profile == "strata-inference":
-        return {
-            "ProductTitle": title,
-            "ShortDescription": (
-                "Run large MoE AI models on a single AWS GPU (L4/A10G/L40S) inside your VPC with the MIT-licensed "
-                "Strata Inference Engine. Drop-in OpenAI & Anthropic APIs for coding agents, NVMe auto-mount, and idle auto-stop."
-            ),
-            "LongDescription": (
-                f"{title} deploys a private, zero-egress single-GPU Mixture-of-Experts (MoE) inference server inside your AWS VPC on Ubuntu 24.04 LTS.\n\n"
-                "Instead of provisioning costly multi-GPU clusters, Strata coordinates GPU VRAM (active attention and hot expert cache), "
-                "host RAM (routed experts with parallel CPU execution), and local EC2 NVMe storage to serve large sparse MoE models at high speed on a single NVIDIA L4, A10G, or L40S instance.\n\n"
-                "**What you get**\n"
-                "- Ubuntu 24.04 LTS hardened baseline with NVIDIA driver 580, CUDA 12.6, Docker Engine, NVIDIA Container Toolkit, and pre-pulled Strata Inference Engine (MIT, v0.2.29-cuda13)\n"
-                "- Dual OpenAI-compatible (/v1/chat/completions, /v1/models) and Anthropic-compatible (/v1/messages) APIs ready for private coding agents and internal developer workflows\n"
-                "- Automatic EC2 NVMe Instance Store and secondary EBS mounting at /var/lib/strata with hardware-aware default tuning (GPU VRAM + host RAM detection)\n"
-                "- Optional air-gapped / VPC-only model loading from your private Amazon S3 bucket via IAM role (corenova-strata-ctl set-s3-model)\n"
-                "- Auto-generated API key on first boot, Caddy reverse proxy with one-command automatic HTTPS (enable-tls), ALB-ready /healthz endpoint, built-in status page, and Idle GPU Auto-Stop\n\n"
-                "**Recommended instances**\n"
-                "- Recommended: g6.4xlarge (1x NVIDIA L4 24GB VRAM, 64GB RAM, 600GB NVMe) or g5.4xlarge (1x A10G 24GB VRAM, 64GB RAM)\n"
-                "- Supported: g4dn, g5, g6, and g6e families\n\n"
-                "**Security and licensing**\n"
-                "No hardcoded passwords, API keys, or model weights are baked into the AMI. Models are downloaded on demand into your VPC or synced from your private S3 bucket. "
-                "Packaged and maintained by CoreNova Intelligence Limited based on the MIT-licensed Strata open-source project; not affiliated with or endorsed by the Strata project."
-            ),
-            "Highlights": [
-                "Run large MoE models on a single AWS GPU (g6.4xlarge / g5.4xlarge / g6e) via GPU + RAM + NVMe heterogeneous execution.",
-                "Drop-in OpenAI (/v1/chat/completions) and Anthropic (/v1/messages) APIs for private coding agents inside your AWS VPC.",
-                "Zero baked-in secrets or weights; auto-mounts EC2 NVMe, supports S3 private model sync, Idle GPU Auto-Stop, and 7-day free trial.",
-            ],
-            "SearchKeywords": product.get("search_keywords") or ["strata", "moe inference", "single gpu llm", "anthropic api", "openai compatible"],
-            "Categories": product.get("categories") or ["Machine Learning", "Infrastructure Software"],
-            "LogoUrl": product.get("logo_url") or product["_aws"].get("logo_url"),
-            "AdditionalResources": [
-                {"Text": "Strata Inference AMI documentation", "Url": product.get("docs_url", "https://docs.corenovacloud.com/strata-inference-ami/")},
-                {"Text": "CoreNova support", "Url": product["_aws"].get("support_url", "https://www.corenovacloud.com/en/support/")},
-                {"Text": "CoreNova security boundaries", "Url": product["_aws"].get("security_url", "https://www.corenovacloud.com/en/security/")},
-            ],
-            "SupportDescription": support_description(product),
-        }
     if profile == "vllm-inference":
         scope = (
             "CoreNova supports AMI launch, AWS Systems Manager Session Manager access, "
@@ -415,7 +376,7 @@ def render_change_set(
         {
             "ChangeType": "AddRegions",
             "Entity": {"Type": "AmiProduct@1.0", "Identifier": product_identifier},
-            "DetailsDocument": {"Regions": [product["_aws"]["region"]]},
+            "DetailsDocument": {"Regions": product.get("regions") or [product["_aws"]["region"]]},
         },
         {
             "ChangeType": "AddInstanceTypes",
