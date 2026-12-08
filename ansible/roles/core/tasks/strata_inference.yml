@@ -32,7 +32,7 @@
 
 - name: Install AWS CLI v2 for optional VPC-only S3 model sync
   ansible.builtin.shell: |
-    set -euo pipefail
+    set -eu
     if ! command -v aws >/dev/null 2>&1; then
       curl -fsSL "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip" -o /tmp/awscliv2.zip
       unzip -q /tmp/awscliv2.zip -d /tmp
@@ -40,6 +40,7 @@
       rm -rf /tmp/awscliv2.zip /tmp/aws
     fi
   args:
+    executable: /bin/bash
     creates: /usr/local/bin/aws
 
 - name: Pre-pull Strata CUDA 13 runtime image so buyer boot skips engine download
