@@ -265,9 +265,7 @@ products:
       - us-west-1
       - us-west-2
       - ca-central-1
-      - ca-west-1
       - sa-east-1
-      - mx-central-1
       - eu-west-1
       - eu-west-2
       - eu-west-3
@@ -286,12 +284,8 @@ products:
       - ap-southeast-1
       - ap-southeast-2
       - ap-southeast-3
-      - ap-southeast-4
       - ap-southeast-5
-      - ap-southeast-6
-      - ap-southeast-7
       - ap-east-1
-      - ap-east-2
       - ap-south-1
       - ap-south-2
     profile: strata-inference
