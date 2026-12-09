@@ -255,7 +255,7 @@ products:
 
   - key: strata-inference-ubuntu-2404-x86_64
     title: "Strata Inference Engine packaged by CoreNova (Single-GPU MoE)"
-    entity_id: pending-create
+    entity_id: prod-qdbp5ahwsnn6m
     docs_url: https://docs.corenovacloud.com/strata-inference-ami/
     logo_url: https://corenova-marketplace-assets-582920575154.s3.amazonaws.com/promotional-media/corenova-strata-ami-logo.png
     visibility: Public
