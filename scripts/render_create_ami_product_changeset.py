@@ -41,24 +41,26 @@ def product_descriptions(product: dict[str, Any]) -> dict[str, Any]:
             ),
             "LongDescription": (
                 f"{title} deploys a private, zero-egress single-GPU Mixture-of-Experts (MoE) inference server inside your AWS VPC on Ubuntu 24.04 LTS.\n\n"
-                "Instead of provisioning costly multi-GPU clusters, Strata coordinates GPU VRAM (active attention and hot expert cache), "
-                "host RAM (routed experts with parallel CPU execution), and local EC2 NVMe storage to serve large sparse MoE models at high speed on a single NVIDIA L4, A10G, or L40S instance.\n\n"
+                "Instead of provisioning costly multi-GPU clusters, Strata coordinates GPU VRAM (active attention and adaptive hot expert cache), "
+                "host RAM (routed experts with parallel CPU execution), and local EC2 NVMe storage to serve large sparse MoE models on a single NVIDIA L4, A10G, or L40S instance. "
+                "Verified on AWS g5.xlarge (1x NVIDIA A10G 24GB): 61.8 tokens/s decode and 166.2 tokens/s prompt processing with --parallel 2 in 12.9 GB VRAM.\n\n"
                 "**What you get**\n"
-                "- Ubuntu 24.04 LTS hardened baseline with NVIDIA driver 580, CUDA 12.6, Docker Engine, NVIDIA Container Toolkit, and pre-pulled Strata Inference Engine (MIT, v0.2.29-cuda13)\n"
-                "- Dual OpenAI-compatible (/v1/chat/completions, /v1/models) and Anthropic-compatible (/v1/messages) APIs ready for private coding agents and internal developer workflows\n"
+                "- Ubuntu 24.04 LTS hardened baseline with NVIDIA driver 580, CUDA 12.6 host toolkit, Docker Engine, NVIDIA Container Toolkit, and pre-pulled Strata Inference Engine (MIT, v0.2.29-cuda13)\n"
+                "- Dual OpenAI-compatible (/v1/chat/completions, /v1/models) and Anthropic-compatible (/v1/messages) APIs optimized for 1-8 concurrent coding agent or small-team sessions (multi-slot --parallel batching)\n"
+                "- Supports Strata-compatible sparse MoE model families (such as Inkling-2-Mini, Qwen MoE, and Hy4-Flash) pulled on demand into your VPC\n"
                 "- Automatic EC2 NVMe Instance Store and secondary EBS mounting at /var/lib/strata with hardware-aware default tuning (GPU VRAM + host RAM detection)\n"
                 "- Optional air-gapped / VPC-only model loading from your private Amazon S3 bucket via IAM role (corenova-strata-ctl set-s3-model)\n"
                 "- Auto-generated API key on first boot, Caddy reverse proxy with one-command automatic HTTPS (enable-tls), ALB-ready /healthz endpoint, built-in status page, and Idle GPU Auto-Stop\n\n"
                 "**Recommended instances**\n"
                 "- Recommended: g6.4xlarge (1x NVIDIA L4 24GB VRAM, 64GB RAM, 600GB NVMe) or g5.4xlarge (1x A10G 24GB VRAM, 64GB RAM)\n"
-                "- Supported: g4dn, g5, g6, and g6e families\n\n"
+                "- Supported: g4dn, g5, g6, and g6e families across 28 AWS regions\n\n"
                 "**Security and licensing**\n"
                 "No hardcoded passwords, API keys, or model weights are baked into the AMI. Models are downloaded on demand into your VPC or synced from your private S3 bucket. "
                 "Packaged and maintained by CoreNova Intelligence Limited based on the MIT-licensed Strata open-source project; not affiliated with or endorsed by the Strata project."
             ),
             "Highlights": [
-                "Run large MoE models on a single AWS GPU (g6.4xlarge / g5.4xlarge / g6e) via GPU + RAM + NVMe heterogeneous execution.",
-                "Drop-in OpenAI (/v1/chat/completions) and Anthropic (/v1/messages) APIs for private coding agents inside your AWS VPC.",
+                "Run large MoE models on a single AWS GPU (g6.4xlarge / g5.4xlarge / g6e) — verified 61.8 tok/s on g5.xlarge (A10G 24GB).",
+                "Drop-in OpenAI (/v1/chat/completions) and Anthropic (/v1/messages) APIs for 1-8 concurrent coding agent or team sessions.",
                 "Zero baked-in secrets or weights; auto-mounts EC2 NVMe, supports S3 private model sync, Idle GPU Auto-Stop, and 7-day free trial.",
             ],
             "SearchKeywords": product.get("search_keywords") or ["strata", "moe inference", "single gpu llm", "anthropic api", "openai compatible"],

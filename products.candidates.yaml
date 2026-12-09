@@ -330,6 +330,12 @@ products:
       - anthropic api
       - openai compatible
       - coding agent
+      - private llm
+      - self hosted llm
+      - mixture of experts
+      - gpu inference
+      - cuda
+      - qwen
     targeting_buyer_accounts:
       - "582920575154"
       - "855590908657"
